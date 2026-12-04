@@ -27,7 +27,6 @@ test('EventHive API against PostgreSQL', async (t) => {
   process.env.JWT_SECRET = randomUUID();
   process.env.JWT_EXPIRES_IN = '1h';
 
-  t.after(() => admin.end());
   await admin.query('CREATE SCHEMA ' + schema);
   const { app } = require('../dist/app.js');
   const { pool } = require('../dist/config/db.js');
@@ -35,11 +34,10 @@ test('EventHive API against PostgreSQL', async (t) => {
   t.after(async () => {
     if (server) await new Promise((resolve, reject) => server.close((error) => error ? reject(error) : resolve()));
     await pool.end();
-    const cleanup = new Pool({ connectionString: testUrl });
     try {
-      await cleanup.query('DROP SCHEMA ' + schema + ' CASCADE');
+      await admin.query('DROP SCHEMA ' + schema + ' CASCADE');
     } finally {
-      await cleanup.end();
+      await admin.end();
     }
   });
   await pool.query(await readFile(require.resolve('../db/001_initial.sql'), 'utf8'));
@@ -257,5 +255,24 @@ test('EventHive API against PostgreSQL', async (t) => {
     assert.deepEqual(cancellations.map(({ status }) => status).sort(), [200, 409]);
     await Promise.all(cancellations.map((response) => response.json()));
     assert.equal((await request('GET', '/events/' + data.id, 200)).data.available_seats, 1);
+  });
+
+  await t.test('a failed booking insert rolls back the seat change', async () => {
+    const { data } = await request('POST', '/events', 201, {
+      body: eventInput, token: organizer.token,
+    });
+    // The HTTP request passes validation, then PostgreSQL rejects the booking write.
+    await pool.query('ALTER TABLE bookings ADD CHECK (tickets_booked <> 3)');
+    const result = await request('POST', '/bookings', 500, {
+      body: { event_id: data.id, tickets_booked: 3 },
+      token: attendee.token,
+      message: 'Internal server error',
+    });
+    keys(result, 'success message');
+    const current = (await request('GET', '/events/' + data.id, 200)).data;
+    assert.equal(current.available_seats, data.available_seats);
+    assert.equal(current.updated_at, data.updated_at);
+    const { rows } = await pool.query('SELECT id FROM bookings WHERE event_id = $1', [data.id]);
+    assert.deepEqual(rows, []);
   });
 });
