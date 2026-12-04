@@ -19,7 +19,6 @@ export async function inTransaction<T>(operation: (client: PoolClient) => Promis
     }
     throw error;
   } finally {
-
     client.release(discardClient);
   }
 }

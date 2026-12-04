@@ -17,7 +17,7 @@ CREATE TABLE IF NOT EXISTS events (
     location text NOT NULL,
     total_seats integer NOT NULL CHECK (total_seats > 0),
     available_seats integer NOT NULL CHECK (available_seats BETWEEN 0 AND total_seats),
-    price numeric NOT NULL CHECK (price >= 0 AND scale(price) = 2),
+    price numeric NOT NULL CHECK (price >= 0 AND scale(price) IS NOT DISTINCT FROM 2),
     organizer_id integer NOT NULL REFERENCES users (id),
     created_at timestamptz NOT NULL DEFAULT now(),
     updated_at timestamptz NOT NULL DEFAULT now()
@@ -28,7 +28,7 @@ CREATE TABLE IF NOT EXISTS bookings (
     event_id integer NOT NULL REFERENCES events (id) ON DELETE CASCADE,
     attendee_id integer NOT NULL REFERENCES users (id),
     tickets_booked integer NOT NULL CHECK (tickets_booked > 0),
-    total_price numeric NOT NULL CHECK (total_price >= 0 AND scale(total_price) = 2),
+    total_price numeric NOT NULL CHECK (total_price >= 0 AND scale(total_price) IS NOT DISTINCT FROM 2),
     status text NOT NULL DEFAULT 'confirmed' CHECK (status IN ('confirmed', 'cancelled')),
     created_at timestamptz NOT NULL DEFAULT now(),
     updated_at timestamptz NOT NULL DEFAULT now()
