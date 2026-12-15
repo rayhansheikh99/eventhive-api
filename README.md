@@ -1,43 +1,180 @@
-# EventHive API
+# EventHive API — Event & Ticket Booking Platform
 
-EventHive manages public events, role-based event administration, and ticket bookings with seat inventory. It uses Node.js, Express 5, strict TypeScript, PostgreSQL, bcrypt, and JWT. [Assignment specification](https://github.com/Apollo-Level2-Web-Dev/B8A2#readme)
+EventHive is a modular backend REST API for managing community events, role-based event administration, and ticket bookings with real-time seat inventory tracking. Built with Node.js, Express 5, strict TypeScript, PostgreSQL (`pg` native driver with raw parameterized SQL), bcrypt, JWT, and Zod.
 
-| Submission link | Status |
+## Important Links
+
+| Resource | Link |
 | --- | --- |
-| Public GitHub repository | Pending publication |
-| Live API | Pending deployment |
-| Technical interview | Pending recording and upload |
+| Live Deployment URL | `https://your-eventhive-api.onrender.com` *(Replace with live URL)* |
+| GitHub Repository | `https://github.com/yourusername/eventhive-api` *(Replace with public repo URL)* |
+| Technical Interview Video | `https://drive.google.com/...` *(Replace with Google Drive / Unlisted YouTube link)* |
 
-## Local setup
+---
 
-1. Install Node.js 22 or 24 and start PostgreSQL. Create separate databases for the app and tests.
-2. Copy `.env.example` to `.env`. Set `DATABASE_URL` to the app database and `JWT_SECRET` to a long random value.
-3. Install dependencies, apply the database schema, and start the API.
+## Tech Stack
 
-```bash
-npm ci
-npm run db:migrate
-npm run dev
+- **Runtime:** Node.js (`22.x` or `24.x`)
+- **Language:** TypeScript (`strict: true`, `noImplicitAny: true`)
+- **Framework:** Express 5
+- **Database:** PostgreSQL using native `pg` (`Pool`) and raw parameterized SQL queries (no ORM)
+- **Authentication & Security:** `bcrypt` (10 salt rounds) & `jsonwebtoken` (`HS256`)
+- **Validation:** `zod` via centralized validation middleware
+- **Error Handling:** Centralized error-handling middleware using custom `AppError`
+
+---
+
+## Project Structure
+
+```text
+├── db/
+│   └── 001_initial.sql
+├── scripts/
+│   └── migrate.cjs
+├── test/
+│   └── api.test.cjs
+├── src/
+│   ├── app.ts
+│   ├── server.ts
+│   ├── config/
+│   │   ├── db.ts
+│   │   └── env.ts
+│   ├── middleware/
+│   │   ├── auth.middleware.ts
+│   │   ├── error.middleware.ts
+│   │   └── validate.middleware.ts
+│   ├── types/
+│   │   └── express.d.ts
+│   ├── utils/
+│   │   ├── AppError.ts
+│   │   └── sendResponse.ts
+│   └── modules/
+│       ├── auth/
+│       │   ├── auth.controller.ts
+│       │   ├── auth.interface.ts
+│       │   ├── auth.repository.ts
+│       │   ├── auth.route.ts
+│       │   ├── auth.service.ts
+│       │   └── auth.validation.ts
+│       ├── event/
+│       │   ├── event.controller.ts
+│       │   ├── event.interface.ts
+│       │   ├── event.repository.ts
+│       │   ├── event.route.ts
+│       │   ├── event.service.ts
+│       │   └── event.validation.ts
+│       └── booking/
+│           ├── booking.controller.ts
+│           ├── booking.interface.ts
+│           ├── booking.repository.ts
+│           ├── booking.route.ts
+│           ├── booking.service.ts
+│           └── booking.validation.ts
+├── .env.example
+├── package.json
+├── tsconfig.json
+└── README.md
 ```
 
-The default API base URL is `http://localhost:3000/api/v1`. For compiled startup, run `npm run build` followed by `npm start`.
+---
 
-| Variable | Purpose |
+## User Roles & Permissions
+
+- **`attendee`**: Register/log in, browse and search public events, book tickets for events, view own booking history, and cancel own bookings before the event starts.
+- **`organizer`**: All attendee capabilities (except booking tickets for their own events, which returns `403 Forbidden`), plus create, update, and delete their own organized events.
+
+---
+
+## Database Schema
+
+Defined in `db/001_initial.sql` with database-level `PRIMARY KEY`, `UNIQUE`, `NOT NULL`, `CHECK`, and `FOREIGN KEY` constraints:
+
+1. **`users`**: `id`, `name`, `email` (unique), `password` (bcrypt hash), `role` (`attendee` | `organizer`), `created_at`, `updated_at`
+2. **`events`**: `id`, `title`, `description`, `category`, `date`, `location`, `total_seats` (`> 0`), `available_seats` (`0..total_seats`), `price` (`>= 0`, 2 decimals), `organizer_id` (`FK -> users.id`), `created_at`, `updated_at`
+3. **`bookings`**: `id`, `event_id` (`FK -> events.id ON DELETE CASCADE`), `attendee_id` (`FK -> users.id`), `tickets_booked` (`> 0`), `total_price` (`>= 0`, 2 decimals), `status` (`confirmed` | `cancelled`), `created_at`, `updated_at`
+
+---
+
+## Local Setup Instructions
+
+### 1. Prerequisites
+- Node.js `22.x` or `24.x`
+- PostgreSQL running locally or in the cloud
+
+### 2. Install Dependencies
+```bash
+git clone https://github.com/yourusername/eventhive-api.git
+cd eventhive-api
+npm ci
+```
+
+### 3. Configure Environment Variables
+Copy `.env.example` to `.env` and fill in your PostgreSQL connection string and JWT secret:
+
+```bash
+cp .env.example .env
+```
+
+Example `.env.example`:
+```env
+DATABASE_URL=postgresql://eventhive:replace-me@127.0.0.1:5432/eventhive
+JWT_SECRET=replace-with-a-long-random-secret
+JWT_EXPIRES_IN=7d
+PORT=3000
+```
+
+| Variable | Description |
 | --- | --- |
-| `DATABASE_URL` | PostgreSQL connection URL for the API and schema migration |
-| `JWT_SECRET` | Secret used to sign and verify access tokens |
-| `JWT_EXPIRES_IN` | Token lifetime, such as `7d` |
-| `PORT` | HTTP listener port, default `3000` |
-| `TEST_DATABASE_URL` | Separate PostgreSQL database URL required by the integration suite |
+| `DATABASE_URL` | PostgreSQL connection string for the API and migrations |
+| `JWT_SECRET` | Secret key used to sign and verify JWT tokens |
+| `JWT_EXPIRES_IN` | Token expiration duration (e.g., `7d`) |
+| `PORT` | HTTP server port (default `3000`) |
+| `TEST_DATABASE_URL` | *(Optional, for tests)* Separate PostgreSQL connection string used by `npm test` |
 
-Run `npm run typecheck` and `npm test` before submitting. The suite creates and removes its own schema in the test database and checks all endpoints, inventory concurrency, and rollback.
+### 4. Run Database Migration
+```bash
+npm run db:migrate
+```
 
-## API reference
+### 5. Start the Server
+- **Development mode (auto-reload):**
+  ```bash
+  npm run dev
+  ```
+- **Production build & start:**
+  ```bash
+  npm run build
+  npm start
+  ```
 
-All paths below use the prefix `/api/v1`. Requests with a JSON body use `Content-Type: application/json`. For protected routes send either `Authorization: Bearer <JWT>` or `Authorization: <JWT>`. Prices in responses are strings with two decimal places. Timestamps are serialized as ISO 8601 UTC strings.
+The API will run at `http://localhost:3000/api/v1` (with a health check at `GET http://localhost:3000/`).
 
-Validation errors use this format. Other errors return `success` and `message`.
+### 6. Typecheck & Integration Tests
+```bash
+npm run typecheck
+npm test
+```
 
+---
+
+## API Documentation
+
+- **Base URL:** `/api/v1`
+- **Request Content-Type:** `application/json`
+- **Authentication Header:** Accepts both `Authorization: Bearer <JWT_TOKEN>` and `Authorization: <JWT_TOKEN>`
+
+### Standard Response Formats
+
+**Success Response:**
+```json
+{
+  "success": true,
+  "message": "Operation description",
+  "data": {}
+}
+```
+
+**Validation Error Response (`400 Bad Request`):**
 ```json
 {
   "success": false,
@@ -45,29 +182,37 @@ Validation errors use this format. Other errors return `success` and `message`.
   "errors": [
     {
       "field": "tickets_booked",
-      "message": "Must be a positive integer"
+      "message": "Too small: expected number to be >=1"
     }
   ]
 }
 ```
 
-### 1. `POST /auth/signup`
-
-Access is **Public**. `400` validation, `409` email taken. Omit `role` to register as an `attendee`.
-
-Request body
-
+**General / Business Error Response:**
 ```json
 {
-  "name": "Sarah Connor",
-  "email": "sarah@example.com",
-  "password": "example-password",
-  "role": "organizer"
+  "success": false,
+  "message": "Insufficient available seats for this event"
 }
 ```
 
-Response `201`
+---
 
+### Authentication Endpoints
+
+#### 1. User Registration
+- **Endpoint:** `POST /api/v1/auth/signup`
+- **Access:** Public
+- **Request Body:** (`role` is optional and defaults to `attendee`)
+```json
+{
+  "name": "Sarah Connor",
+  "email": "sarah@eventhive.com",
+  "password": "securePassword123",
+  "role": "organizer"
+}
+```
+- **Response (`201 Created`):**
 ```json
 {
   "success": true,
@@ -75,92 +220,90 @@ Response `201`
   "data": {
     "id": 1,
     "name": "Sarah Connor",
-    "email": "sarah@example.com",
+    "email": "sarah@eventhive.com",
     "role": "organizer",
-    "created_at": "2026-11-15T10:30:00.000Z",
-    "updated_at": "2026-11-15T10:30:00.000Z"
+    "created_at": "2026-11-15T09:00:00.000Z",
+    "updated_at": "2026-11-15T09:00:00.000Z"
   }
 }
 ```
+- **Error Cases:** `400` Validation Error, `409` Email already registered
 
-### 2. `POST /auth/login`
-
-Access is **Public**. `400` validation, `401` incorrect credentials.
-
-Request body
-
+#### 2. User Login
+- **Endpoint:** `POST /api/v1/auth/login`
+- **Access:** Public
+- **Request Body:**
 ```json
 {
-  "email": "sarah@example.com",
-  "password": "example-password"
+  "email": "sarah@eventhive.com",
+  "password": "securePassword123"
 }
 ```
-
-Response `200`
-
+- **Response (`200 OK`):**
 ```json
 {
   "success": true,
   "message": "Login successful",
   "data": {
-    "token": "<JWT>",
+    "token": "<JWT_TOKEN>",
     "user": {
       "id": 1,
       "name": "Sarah Connor",
-      "email": "sarah@example.com",
+      "email": "sarah@eventhive.com",
       "role": "organizer"
     }
   }
 }
 ```
+- **Error Cases:** `400` Validation Error, `401` Invalid email or password
 
-### 3. `POST /events`
+---
 
-Access is **Organizer**. `400` validation, `401` authentication, `403` role. The JWT determines `organizer_id`.
+### Events Endpoints
 
-Request body
-
+#### 3. Create Event
+- **Endpoint:** `POST /api/v1/events`
+- **Access:** Protected (`organizer` role only)
+- **Request Body:**
 ```json
 {
-  "title": "TypeScript Workshop",
-  "description": "Hands-on exercises with TypeScript.",
+  "title": "TypeScript Advanced Architecture",
+  "description": "Deep dive into enterprise TS patterns and modular design.",
   "category": "tech",
   "date": "2099-12-10T10:00:00.000Z",
-  "location": "Dhaka",
+  "location": "Dhaka Tech Hub",
   "total_seats": 50,
-  "price": 1500
+  "price": 1500.00
 }
 ```
-
-Response `201`
-
+- **Response (`201 Created`):**
 ```json
 {
   "success": true,
   "message": "Event created successfully",
   "data": {
     "id": 1,
-    "title": "TypeScript Workshop",
-    "description": "Hands-on exercises with TypeScript.",
+    "title": "TypeScript Advanced Architecture",
+    "description": "Deep dive into enterprise TS patterns and modular design.",
     "category": "tech",
     "date": "2099-12-10T10:00:00.000Z",
-    "location": "Dhaka",
+    "location": "Dhaka Tech Hub",
     "total_seats": 50,
-    "price": "1500.00",
     "available_seats": 50,
+    "price": "1500.00",
     "organizer_id": 1,
     "created_at": "2026-11-15T10:30:00.000Z",
     "updated_at": "2026-11-15T10:30:00.000Z"
   }
 }
 ```
+- **Error Cases:** `400` Validation Error, `401` Unauthorized, `403` Forbidden (non-organizer)
 
-### 4. `GET /events`
-
-Access is **Public**. Use `?search=typescript` to search title or description. Results are newest first. A search with no matches returns `data: []`.
-
-Response `200`
-
+#### 4. Get All Events (With Optional Search)
+- **Endpoint:** `GET /api/v1/events` or `GET /api/v1/events?search=TypeScript`
+- **Access:** Public
+- **Notes:** `search` matches `title` or `description` case-insensitively (`ILIKE`). Results are ordered newest first. Returns `data: []` when empty.
+- **Response (`200 OK`):**
 ```json
 {
   "success": true,
@@ -168,14 +311,14 @@ Response `200`
   "data": [
     {
       "id": 1,
-      "title": "TypeScript Workshop",
-      "description": "Hands-on exercises with TypeScript.",
+      "title": "TypeScript Advanced Architecture",
+      "description": "Deep dive into enterprise TS patterns and modular design.",
       "category": "tech",
       "date": "2099-12-10T10:00:00.000Z",
-      "location": "Dhaka",
+      "location": "Dhaka Tech Hub",
       "total_seats": 50,
-      "price": "1500.00",
       "available_seats": 50,
+      "price": "1500.00",
       "organizer_id": 1,
       "created_at": "2026-11-15T10:30:00.000Z",
       "updated_at": "2026-11-15T10:30:00.000Z"
@@ -184,53 +327,50 @@ Response `200`
 }
 ```
 
-### 5. `GET /events/:id`
-
-Access is **Public**. `400` invalid ID, `404` event missing.
-
-Response `200`
-
+#### 5. Get Single Event by ID
+- **Endpoint:** `GET /api/v1/events/:id`
+- **Access:** Public
+- **Response (`200 OK`):**
 ```json
 {
   "success": true,
   "message": "Event retrieved successfully",
   "data": {
     "id": 1,
-    "title": "TypeScript Workshop",
-    "description": "Hands-on exercises with TypeScript.",
+    "title": "TypeScript Advanced Architecture",
+    "description": "Deep dive into enterprise TS patterns and modular design.",
     "category": "tech",
     "date": "2099-12-10T10:00:00.000Z",
-    "location": "Dhaka",
+    "location": "Dhaka Tech Hub",
     "total_seats": 50,
-    "price": "1500.00",
     "available_seats": 50,
+    "price": "1500.00",
     "organizer_id": 1,
     "created_at": "2026-11-15T10:30:00.000Z",
     "updated_at": "2026-11-15T10:30:00.000Z",
     "organizer": {
       "id": 1,
       "name": "Sarah Connor",
-      "email": "sarah@example.com"
+      "email": "sarah@eventhive.com"
     }
   }
 }
 ```
+- **Error Cases:** `400` Invalid ID, `404` Event not found
 
-### 6. `PATCH /events/:id`
-
-Access is **Event organizer**. `400` invalid or empty patch, or capacity below confirmed sales. `401` authentication, `403` ownership, `404` event missing. Any subset of the seven event-create fields is allowed if at least one is present. The example assumes no confirmed tickets.
-
-Request body
-
+#### 6. Update Event
+- **Endpoint:** `PATCH /api/v1/events/:id`
+- **Access:** Protected (Event owner organizer only)
+- **Updatable Fields:** `title`, `description`, `category`, `date`, `location`, `total_seats`, `price` (at least one required)
+- **Seat Adjustment Rule:** Updating `total_seats` recalculates `available_seats = new_total_seats - confirmed_tickets_sold`. Rejects with `400` if negative.
+- **Request Body:**
 ```json
 {
   "title": "TypeScript Masterclass",
   "total_seats": 60
 }
 ```
-
-Response `200`
-
+- **Response (`200 OK`):**
 ```json
 {
   "success": true,
@@ -238,26 +378,26 @@ Response `200`
   "data": {
     "id": 1,
     "title": "TypeScript Masterclass",
-    "description": "Hands-on exercises with TypeScript.",
+    "description": "Deep dive into enterprise TS patterns and modular design.",
     "category": "tech",
     "date": "2099-12-10T10:00:00.000Z",
-    "location": "Dhaka",
+    "location": "Dhaka Tech Hub",
     "total_seats": 60,
-    "price": "1500.00",
     "available_seats": 60,
+    "price": "1500.00",
     "organizer_id": 1,
     "created_at": "2026-11-15T10:30:00.000Z",
     "updated_at": "2026-11-15T11:00:00.000Z"
   }
 }
 ```
+- **Error Cases:** `400` Validation error / empty body / `total_seats` below confirmed tickets, `401` Unauthorized, `403` Forbidden (not the owner), `404` Event not found
 
-### 7. `DELETE /events/:id`
-
-Access is **Event organizer**. `400` invalid ID or confirmed bookings, `401` authentication, `403` ownership, `404` event missing. Deletion also removes cancelled bookings for that event.
-
-Response `200`
-
+#### 7. Delete Event
+- **Endpoint:** `DELETE /api/v1/events/:id`
+- **Access:** Protected (Event owner organizer only)
+- **Business Rule:** Blocked with `400` if the event has any `confirmed` bookings. Otherwise deletes the event (remaining `cancelled` bookings are cascade deleted).
+- **Response (`200 OK`):**
 ```json
 {
   "success": true,
@@ -265,22 +405,23 @@ Response `200`
   "data": null
 }
 ```
+- **Error Cases:** `400` Invalid ID / confirmed bookings exist, `401` Unauthorized, `403` Forbidden, `404` Event not found
 
-### 8. `POST /bookings`
+---
 
-Access is **Authenticated attendee or organizer**. `400` invalid input, event started, or insufficient seats. `401` authentication, `403` booking own event, `404` event missing.
+### Bookings Endpoints
 
-Request body
-
+#### 8. Book Event Tickets
+- **Endpoint:** `POST /api/v1/bookings`
+- **Access:** Protected (Authenticated `attendee` or `organizer`, excluding own events)
+- **Request Body:**
 ```json
 {
   "event_id": 1,
   "tickets_booked": 2
 }
 ```
-
-Response `201`
-
+- **Response (`201 Created`):**
 ```json
 {
   "success": true,
@@ -292,18 +433,17 @@ Response `201`
     "tickets_booked": 2,
     "total_price": "3000.00",
     "status": "confirmed",
-    "created_at": "2026-11-15T10:30:00.000Z",
-    "updated_at": "2026-11-15T10:30:00.000Z"
+    "created_at": "2026-11-15T11:15:00.000Z",
+    "updated_at": "2026-11-15T11:15:00.000Z"
   }
 }
 ```
+- **Error Cases:** `400` Validation error / event passed / insufficient seats, `401` Unauthorized, `403` Organizer booking own event, `404` Event not found
 
-### 9. `GET /bookings`
-
-Access is **Authenticated attendee or organizer**. `401` authentication. Returns the signed-in account’s own bookings, newest first. No bookings returns `data: []`.
-
-Response `200`
-
+#### 9. Get User Bookings
+- **Endpoint:** `GET /api/v1/bookings`
+- **Access:** Protected (Authenticated user; returns own bookings, newest first)
+- **Response (`200 OK`):**
 ```json
 {
   "success": true,
@@ -313,25 +453,25 @@ Response `200`
       "id": 1,
       "event": {
         "id": 1,
-        "title": "TypeScript Workshop",
+        "title": "TypeScript Masterclass",
         "date": "2099-12-10T10:00:00.000Z",
-        "location": "Dhaka"
+        "location": "Dhaka Tech Hub"
       },
       "tickets_booked": 2,
       "total_price": "3000.00",
       "status": "confirmed",
-      "created_at": "2026-11-15T10:30:00.000Z"
+      "created_at": "2026-11-15T11:15:00.000Z"
     }
   ]
 }
 ```
+- **Error Cases:** `401` Unauthorized
 
-### 10. `PATCH /bookings/:id/cancel`
-
-Access is **Booking owner**. `400` invalid ID or event started, `401` authentication, `403` ownership, `404` booking missing, `409` already cancelled.
-
-Response `200`
-
+#### 10. Cancel Booking
+- **Endpoint:** `PATCH /api/v1/bookings/:id/cancel`
+- **Access:** Protected (Booking owner only)
+- **Business Rule:** Sets booking `status` to `cancelled` and restores `tickets_booked` back to `events.available_seats`.
+- **Response (`200 OK`):**
 ```json
 {
   "success": true,
@@ -343,14 +483,20 @@ Response `200`
     "tickets_booked": 2,
     "total_price": "3000.00",
     "status": "cancelled",
-    "created_at": "2026-11-15T10:30:00.000Z",
+    "created_at": "2026-11-15T11:15:00.000Z",
     "updated_at": "2026-11-15T12:00:00.000Z"
   }
 }
 ```
+- **Error Cases:** `400` Invalid ID / event already passed, `401` Unauthorized, `403` Forbidden, `404` Booking not found, `409` Booking already cancelled
 
-## Deployment and submission
+---
 
-- Use Render, Railway, or Vercel for the API and NeonDB, Supabase, or Aiven for PostgreSQL. Render or Railway can use `npm ci && npm run build` as the build command and `npm start` as the service command. Run `npm run db:migrate` against the target database before serving traffic. Set the variables from `.env.example` in the host.
-- Publish the repository and live API, then add both public URLs above.
-- Record any two of the official interview questions in landscape, with your face visible and 2–4 minutes per answer. Upload to Google Drive with link access or to YouTube as Unlisted, and add the link above. Submit all three links. [Official interview and submission instructions](https://github.com/Apollo-Level2-Web-Dev/B8A2#-technical-interview-video-answer-any-2)
+## Deployment Notes
+
+1. Provision a PostgreSQL database on **NeonDB**, **Supabase**, or **Aiven**.
+2. Deploy the API to **Render**, **Railway**, or **Vercel** with:
+   - **Build Command:** `npm ci && npm run build`
+   - **Start Command:** `npm start`
+3. Set `DATABASE_URL`, `JWT_SECRET`, `JWT_EXPIRES_IN`, and `PORT` in your host environment variables.
+4. Run `npm run db:migrate` against the production database before sending traffic.

@@ -1,41 +1,60 @@
-import type { Request, RequestHandler } from 'express';
+import type { RequestHandler } from 'express';
 import jwt from 'jsonwebtoken';
-import { z } from 'zod';
 import { env } from '../config/env';
-import { AppError } from '../utils/app-error';
-import { positiveInteger } from '../utils/http';
+import type { UserRole } from '../modules/auth/auth.interface';
+import { AppError } from '../utils/AppError';
 
-export const userRole = z.enum(['attendee', 'organizer']);
-const identitySchema = z.object({ id: positiveInteger, role: userRole });
-export type Identity = z.infer<typeof identitySchema>;
+function isUserRole(value: unknown): value is UserRole {
+  return value === 'attendee' || value === 'organizer';
+}
 
-declare global {
-  namespace Express {
-    interface Request {
-      user?: Identity;
-    }
-  }
+function extractToken(header?: string): string | null {
+  if (!header) return null;
+  const trimmed = header.trim();
+  if (!trimmed) return null;
+
+  const match = /^(?:Bearer\s+)?(\S+)$/i.exec(trimmed);
+  return match ? match[1] : null;
 }
 
 export const authenticate: RequestHandler = (req, _res, next) => {
-  const authorization = req.get('Authorization')?.trim();
-  const token = /^(?:Bearer\s+)?(\S+)$/i.exec(authorization ?? '')?.[1];
-  if (!token) throw new AppError(401, 'Authentication required');
+  const token = extractToken(req.headers.authorization);
+  if (!token) {
+    throw new AppError(401, 'Authentication token is missing');
+  }
 
+  let decoded: unknown;
   try {
-    req.user = identitySchema.parse(jwt.verify(token, env.JWT_SECRET, { algorithms: ['HS256'] }));
+    decoded = jwt.verify(token, env.JWT_SECRET, { algorithms: ['HS256'] });
   } catch {
     throw new AppError(401, 'Invalid or expired token');
   }
+
+  if (
+    typeof decoded !== 'object' ||
+    decoded === null ||
+    !('id' in decoded) ||
+    !('role' in decoded) ||
+    typeof decoded.id !== 'number' ||
+    !Number.isInteger(decoded.id) ||
+    decoded.id < 1 ||
+    !isUserRole(decoded.role)
+  ) {
+    throw new AppError(401, 'Invalid or expired token');
+  }
+
+  req.user = { id: decoded.id, role: decoded.role };
   next();
 };
 
-export function requireIdentity(req: Request): Identity {
-  if (!req.user) throw new AppError(401, 'Authentication required');
-  return req.user;
+export function authorize(...allowedRoles: UserRole[]): RequestHandler {
+  return (req, _res, next) => {
+    if (!req.user) {
+      throw new AppError(401, 'Authentication token is missing');
+    }
+    if (!allowedRoles.includes(req.user.role)) {
+      throw new AppError(403, 'You do not have permission to perform this action');
+    }
+    next();
+  };
 }
-
-export const requireOrganizer: RequestHandler = (req, _res, next) => {
-  if (requireIdentity(req).role !== 'organizer') throw new AppError(403, 'Organizer access required');
-  next();
-};

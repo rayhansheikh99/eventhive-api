@@ -1,9 +1,11 @@
 import 'dotenv/config';
 import { z } from 'zod';
 
-export const env = z.object({
-  DATABASE_URL: z.string().min(1),
-  JWT_SECRET: z.string().min(1),
-  JWT_EXPIRES_IN: z.string().regex(/^[1-9]\d*(ms|s|m|h|d|w|y)?$/i),
+const envSchema = z.object({
+  DATABASE_URL: z.string().min(1, 'DATABASE_URL is required'),
+  JWT_SECRET: z.string().min(1, 'JWT_SECRET is required'),
+  JWT_EXPIRES_IN: z.string().min(1).default('7d'),
   PORT: z.coerce.number().int().min(1).max(65535).default(3000),
-}).parse(process.env);
+});
+
+export const env = envSchema.parse(process.env);
