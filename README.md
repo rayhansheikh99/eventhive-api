@@ -7,8 +7,8 @@ EventHive is a modular backend REST API for managing community events, role-base
 | Resource | Link |
 | --- | --- |
 | Live Deployment URL | https://eventhive-api-azure.vercel.app |
-| GitHub Repository | `https://github.com/yourusername/eventhive-api` *(Replace with public repo URL)* |
-| Technical Interview Video | `https://drive.google.com/...` *(Replace with Google Drive / Unlisted YouTube link)* |
+| GitHub Repository | https://github.com/rayhansheikh99/eventhive-api |
+| Technical Interview Video | https://drive.google.com/file/d/1T49jmau6_eA30nhAXPaDvFcD8NqPwbGe/view?usp=drivesdk |
 
 ---
 
