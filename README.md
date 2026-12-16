@@ -6,7 +6,7 @@ EventHive is a modular backend REST API for managing community events, role-base
 
 | Resource | Link |
 | --- | --- |
-| Live Deployment URL | `https://your-eventhive-api.onrender.com` *(Replace with live URL)* |
+| Live Deployment URL | https://eventhive-api-azure.vercel.app |
 | GitHub Repository | `https://github.com/yourusername/eventhive-api` *(Replace with public repo URL)* |
 | Technical Interview Video | `https://drive.google.com/...` *(Replace with Google Drive / Unlisted YouTube link)* |
 
@@ -103,7 +103,7 @@ Defined in `db/001_initial.sql` with database-level `PRIMARY KEY`, `UNIQUE`, `NO
 
 ### 2. Install Dependencies
 ```bash
-git clone https://github.com/yourusername/eventhive-api.git
+git clone https://github.com/rayhansheikh99/eventhive-api
 cd eventhive-api
 npm ci
 ```
@@ -159,7 +159,7 @@ npm test
 
 ## API Documentation
 
-- **Base URL:** `/api/v1`
+- **Base URL (Live):** `https://eventhive-api-azure.vercel.app/api/v1` (Local: `http://localhost:3000/api/v1`)
 - **Request Content-Type:** `application/json`
 - **Authentication Header:** Accepts both `Authorization: Bearer <JWT_TOKEN>` and `Authorization: <JWT_TOKEN>`
 
