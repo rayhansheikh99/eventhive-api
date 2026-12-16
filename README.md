@@ -15,7 +15,7 @@ EventHive is a modular backend REST API for managing community events, role-base
 ## Tech Stack
 
 - **Runtime:** Node.js (`22.x` or `24.x`)
-- **Language:** TypeScript (`strict: true`, `noImplicitAny: true`)
+- **Language:** TypeScript (`strict: true`)
 - **Framework:** Express 5
 - **Database:** PostgreSQL using native `pg` (`Pool`) and raw parameterized SQL queries (no ORM)
 - **Authentication & Security:** `bcrypt` (10 salt rounds) & `jsonwebtoken` (`HS256`)
@@ -31,8 +31,6 @@ EventHive is a modular backend REST API for managing community events, role-base
 │   └── 001_initial.sql
 ├── scripts/
 │   └── migrate.cjs
-├── test/
-│   └── api.test.cjs
 ├── src/
 │   ├── app.ts
 │   ├── server.ts
@@ -73,6 +71,8 @@ EventHive is a modular backend REST API for managing community events, role-base
 ├── .env.example
 ├── package.json
 ├── tsconfig.json
+├── tsup.config.ts
+├── vercel.json
 └── README.md
 ```
 
@@ -129,7 +129,6 @@ PORT=3000
 | `JWT_SECRET` | Secret key used to sign and verify JWT tokens |
 | `JWT_EXPIRES_IN` | Token expiration duration (e.g., `7d`) |
 | `PORT` | HTTP server port (default `3000`) |
-| `TEST_DATABASE_URL` | *(Optional, for tests)* Separate PostgreSQL connection string used by `npm test` |
 
 ### 4. Run Database Migration
 ```bash
@@ -149,10 +148,9 @@ npm run db:migrate
 
 The API will run at `http://localhost:3000/api/v1` (with a health check at `GET http://localhost:3000/`).
 
-### 6. Typecheck & Integration Tests
+### 6. Typecheck
 ```bash
 npm run typecheck
-npm test
 ```
 
 ---
